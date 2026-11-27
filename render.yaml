@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: epigen46v2-research-assistant
+    runtime: node
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm start
+    disk:
+      name: epigen46-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:/var/data/custom.db
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

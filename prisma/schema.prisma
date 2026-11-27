@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String        @id @default(cuid())
+  username       String        @unique
+  passwordHash   String
+  isAdmin        Boolean       @default(false)
+  /* preferred AI model id (must match an enabled ModelConfig.modelId) */
+  preferredModel String?
+  createdAt      DateTime      @default(now())
+  lastActiveAt   DateTime      @default(now())
+  sessions       Session[]
+  activities     ActivityLog[]
+  apiKeys        AIKey[]       @relation("AddedKeys")
+  projects       Project[]
+
+  @@index([username])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /* e.g. login, logout, signup, search-papers, compare-papers, brainstorm, related-papers, mindmap, analysis, trends, outline */
+  action    String
+  detail    String?
+  /* which provider answered: groq | glm */
+  provider  String?
+  /* which exact model answered, e.g. llama-3.3-70b-versatile */
+  model     String?
+  /* whether the request auto-switched models because of a rate limit */
+  autoSwitched Boolean @default(false)
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action])
+}
+
+model AIKey {
+  id        String   @id @default(cuid())
+  provider  String   @default("groq")
+  keyValue  String
+  /* display label, e.g. "Free tier key" */
+  label     String?
+  isActive  Boolean  @default(true)
+  /* null = added by admin / system seed */
+  addedById String?
+  addedBy   User?    @relation("AddedKeys", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([provider, isActive])
+}
+
+model ModelConfig {
+  id        String  @id @default(cuid())
+  provider  String  @default("groq")
+  /* exact model id used in API calls */
+  modelId   String  @unique
+  name      String
+  enabled   Boolean @default(true)
+  sortOrder Int     @default(0)
+}
+
+model Project {
+  id        String        @id @default(cuid())
+  name      String
+  ownerUserId String?
+  owner     User?         @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  papers    SavedPaper[]
+  notes     Note[]
+  searches  SearchQuery[]
+  mindMaps  MindMap[]
+  documents Document[]
+  pipelines Pipeline[]
+  agentRuns AgentRun[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+/* Google-Docs-style writing documents (Write stage) */
+model Document {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  /* HTML body for doc editor, markdown for agent reports */
+  content   String   @default("")
+  /* doc | agent-report | draft */
+  kind      String   @default("doc")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, updatedAt])
+}
+
+/* DESIGN stage: visual research pipelines (nodes + edges JSON) */
+model Pipeline {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  /* JSON { nodes: [...], edges: [...] } */
+  graph     String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, updatedAt])
+}
+
+/* RESEARCH AGENT runs (goal + step log) */
+model AgentRun {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  goal       String
+  /* running | done | error */
+  status     String   @default("running")
+  /* JSON array of executed steps with artifacts */
+  log        String   @default("[]")
+  documentId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([projectId, createdAt])
+}
+
+model SavedPaper {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title        String
+  authors      String
+  year         Int?
+  citationCount Int?
+  journal      String?
+  openAccess   Boolean  @default(false)
+  isNew        Boolean  @default(false)
+  abstract     String?
+  url          String?
+  source       String?
+  /* Review-stage screening state: included | excluded | maybe | null (= unscreened) */
+  screenStatus String?
+  screenNote   String?
+  createdAt    DateTime @default(now())
+
+  @@unique([projectId, title])
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  kind      String
+  createdAt DateTime @default(now())
+}
+
+model SearchQuery {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  query     String
+  tool      String
+  createdAt DateTime @default(now())
+}
+
+model MindMap {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  topic     String
+  graph     String
+  analysis  String?
+  createdAt DateTime @default(now())
+}
