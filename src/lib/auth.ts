@@ -114,11 +114,19 @@ export async function ensureSeed(): Promise<void> {
         where: { ownerUserId: admin.id },
       });
       if (!adminProject) {
-        const legacy = await db.project.findFirst({ where: { ownerUserId: null } });
-        if (legacy) {
+        const legacyProjects = await db.project.findMany({
+          where: { ownerUserId: null },
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+        });
+        if (legacyProjects.length > 0) {
+          await db.project.updateMany({
+            where: { ownerUserId: null },
+            data: { ownerUserId: admin.id },
+          });
           await db.project.update({
-            where: { id: legacy.id },
-            data: { ownerUserId: admin.id, name: `${adminUsername}'s project` },
+            where: { id: legacyProjects[0].id },
+            data: { name: `${adminUsername}'s project` },
           });
         } else {
           await db.project.create({

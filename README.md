@@ -53,13 +53,17 @@ npm start
 
 Without admin variables, visitors can create regular accounts, but no administrator is bootstrapped. Configure a Groq key to use Groq-backed AI workflows. Store real credentials in your local `.env` or your hosting provider's secret environment settings, never in source control.
 
-## Deploy to Render
+## Deploy a demo to Render Free
 
-This repository includes a Render Blueprint in [`render.yaml`](./render.yaml). It configures a Node web service and mounts a persistent disk at `/var/data`; SQLite is configured at `/var/data/custom.db`.
+The repository includes a sanitized demo database at `prisma/render-seed.db`. To deploy without a persistent disk, create a regular Node web service (not a Blueprint) and use:
 
-1. Push this repository to GitHub and create a new Blueprint on Render using the repository.
-2. Use a paid Render web service plan that supports persistent disks. The application stores user accounts, sessions, API keys, and research data in SQLite; an ephemeral filesystem can lose this data when the service restarts or redeploys.
-3. Before the first service start, add `ADMIN_USERNAME` and a strong `ADMIN_PASSWORD` in the Render service's environment settings. Add `GROQ_API_KEY` there if you want to configure a server-side Groq key.
-4. Deploy. The start command synchronizes the Prisma schema and then starts the standalone Next.js server.
+- Build command: `npm ci && npx prisma generate && npm run build`
+- Start command: `npm start`
+- `DATABASE_URL`: `file:/opt/render/project/src/prisma/render-seed.db`
+- `ADMIN_USERNAME`: a username of your choice
+- `ADMIN_PASSWORD`: a strong password of at least 12 characters
+- `GROQ_API_KEY`: optional; use a newly rotated key if needed
 
-Do not upload `.env`, SQLite database files, build output, or API credentials to GitHub. The provided `.gitignore` excludes local environment files and databases.
+The start command applies the Prisma schema before launching the server. On Render Free, filesystem changes are ephemeral: data entered into the app can be lost after a restart or redeploy. The checked-in database is only a demo seed; never put real user data, sessions, passwords, or API keys in it. For durable data, use a paid persistent disk or migrate to a supported external database.
+
+Do not upload `.env`, local SQLite databases, build output, or API credentials to GitHub. Only the sanitized demo seed database is intentionally tracked.

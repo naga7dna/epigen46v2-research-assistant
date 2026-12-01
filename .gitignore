@@ -40,6 +40,7 @@ yarn-error.log*
 # Local SQLite databases
 /db/*.db
 /prisma/*.db
+!/prisma/render-seed.db
 
 
 # typescript
